@@ -1,6 +1,6 @@
-"""
-Configuration for Synthetic Telemetry Data Generator
-"""
+#central config for the whole project
+#we keep servers, hours, paths, and all the metric knobs (mean, std, anomaly params) in one place
+#so the rest of the pipeline just imports from here and stays in sync
 
 import os
 
@@ -14,6 +14,14 @@ ANOMALY_INJECTION_RATE = 0.02
 
 # Output path for raw data
 RAW_DATA_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "raw")
+
+# Output path for curated/processed data
+CURATED_DATA_PATH = os.path.join(os.path.dirname(os.path.abspath(__file__)), "data", "curated")
+
+# Spark configuration
+SPARK_APP_NAME = "TelemetryETL"
+SPARK_MASTER = "local[*]"
+SHUFFLE_PARTITIONS = 8
 
 # Metrics configuration: mean, std, and anomaly parameters per metric
 METRICS_CONFIG = {

@@ -1,7 +1,6 @@
-"""
-Synthetic Telemetry Data Generator
-Simulates 1000 servers sending metrics every minute for 48 hours
-"""
+#synthetic telemetry data generator
+#we spin up a bunch of fake servers and have them spit out metrics every minute for 48 hours
+#all the knobs (server count, hours, anomaly rate) live in config so we can tweak without touching this file
 
 import numpy as np
 import pandas as pd
@@ -9,14 +8,11 @@ from datetime import datetime, timedelta
 import os
 from config import *
 
+#build one big dataframe of fake server telemetry
+#each server gets its own baseline so they don't all look identical, then we layer on normal noise
+#and every so often we inject one of the anomaly types (cpu spike, memory leak, disk surge, error burst) so the models have something to find
 def generate_telemetry_data():
-    """
-    Generate synthetic server telemetry data with injected anomalies
-    
-    Returns:
-        pd.DataFrame: Telemetry data with columns [timestamp, server_id, cpu, memory, disk_io, net_in, net_out, temp, error_count]
-    """
-    print(f"🔄 Generating data for {N_SERVERS} servers over {HOURS} hours...")
+    print(f"Generating data for {N_SERVERS} servers over {HOURS} hours...")
     
     rows = []
     start_time = datetime.now().replace(hour=0, minute=0, second=0, microsecond=0)
@@ -73,29 +69,25 @@ def generate_telemetry_data():
                 error_count
             ])
         
-        # Progress indicator
+        #progress indicator so we know it's not hung
         if (server_id + 1) % 100 == 0:
-            print(f"  ✓ Generated data for {server_id + 1}/{N_SERVERS} servers")
+            print(f"  Generated data for {server_id + 1}/{N_SERVERS} servers")
     
     df = pd.DataFrame(rows, columns=[
         'timestamp', 'server_id', 'cpu', 'memory', 'disk_io', 
         'net_in', 'net_out', 'temperature', 'error_count'
     ])
     
-    print(f"✅ Generated {len(df):,} records ({len(df) / 1_000_000:.2f}M rows)")
-    print(f"📊 Data size: ~{df.memory_usage(deep=True).sum() / 1_024**2:.0f} MB in memory")
+    print(f"Generated {len(df):,} records ({len(df) / 1_000_000:.2f}M rows)")
+    print(f"Data size: ~{df.memory_usage(deep=True).sum() / 1_024**2:.0f} MB in memory")
     
     return df
 
+#write the dataframe out as partitioned CSV (same idea as Parquet: one folder per date)
+#that way the ETL can read by date later and we don't dump one giant file
+#in prod you'd use pyarrow and to_parquet with partition_cols=['date'] but CSV is fine for this
 def save_as_parquet(df):
-    """
-    Save DataFrame as partitioned CSV files (simulating Parquet partitioning)
-    Partition by date for efficient querying
-    
-    Note: In production with pyarrow installed, you'd use:
-    df.to_parquet(path, partition_cols=['date'], engine='pyarrow')
-    """
-    print("\n💾 Saving as partitioned CSV (simulating Parquet structure)...")
+    print("\nSaving as partitioned CSV (simulating Parquet structure)...")
     
     # Add date column for partitioning
     df['date'] = pd.to_datetime(df['timestamp']).dt.date.astype(str)
@@ -115,31 +107,31 @@ def save_as_parquet(df):
         
         file_size = os.path.getsize(file_path)
         total_size += file_size
-        print(f"  ✓ {date}: {len(date_df):,} records → {file_size / 1_024**2:.1f} MB")
+        print(f"  {date}: {len(date_df):,} records -> {file_size / 1_024**2:.1f} MB")
     
-    print(f"\n✅ Saved to {RAW_DATA_PATH}")
-    print(f"📁 Total disk size: {total_size / 1_024**2:.0f} MB")
-    print(f"🗜️  Structure: date=YYYY-MM-DD/data.csv (Hive-style partitioning)")
-    print(f"\n💡 Interview Note: This is Hive-style partitioning - same structure PySpark uses for Parquet!")
+    print(f"\nSaved to {RAW_DATA_PATH}")
+    print(f"Total disk size: {total_size / 1_024**2:.0f} MB")
+    print(f"Structure: date=YYYY-MM-DD/data.csv (Hive-style partitioning)")
 
+#dump a quick summary to the console so we can sanity-check the generated data
+#shape, a few rows, describe, and a naive count of how many records look "weird" by simple thresholds
 def preview_data(df):
-    """Show summary statistics and sample data"""
     print("\n" + "="*60)
-    print("📈 DATA PREVIEW")
+    print("DATA PREVIEW")
     print("="*60)
     
-    print("\n🔢 Dataset Shape:")
+    print("\nDataset Shape:")
     print(f"   Rows: {len(df):,}")
     print(f"   Columns: {len(df.columns)}")
     
-    print("\n📊 Sample Records (first 5):")
+    print("\nSample Records (first 5):")
     print(df.head())
     
-    print("\n📈 Summary Statistics:")
+    print("\nSummary Statistics:")
     print(df.describe())
     
-    print("\n🚨 Anomaly Check:")
-    # Simple threshold-based anomaly detection for validation
+    print("\nAnomaly Check:")
+    #naive threshold check just to see how many records look weird (high cpu, memory, or errors)
     high_cpu = (df['cpu'] > 90).sum()
     high_memory = (df['memory'] > 90).sum()
     high_errors = (df['error_count'] > 10).sum()
@@ -151,19 +143,19 @@ def preview_data(df):
     print(f"   Total potential anomalies: {total_potential_anomalies:,} ({100*total_potential_anomalies/len(df):.2f}%)")
 
 if __name__ == "__main__":
-    print("🚀 Starting Telemetry Data Generation")
+    print("Starting Telemetry Data Generation")
     print("="*60)
     
-    # Generate data
+    #generate data
     df = generate_telemetry_data()
     
-    # Preview data
+    #preview so we can eyeball it
     preview_data(df)
     
-    # Save as Parquet
+    #write out partitioned by date
     save_as_parquet(df)
     
     print("\n" + "="*60)
-    print("✅ DATA GENERATION COMPLETE!")
+    print("DATA GENERATION COMPLETE!")
     print("="*60)
-    print(f"\n📂 Next step: Run 'python etl_pipeline.py' to process the data")
+    print(f"\nNext step: Run 'python etl_pipeline.py' to process the data")
